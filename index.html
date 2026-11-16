@@ -293,6 +293,35 @@
       t._tid = setTimeout(function(){ t.classList.remove('show'); }, 2500);
     }
 
+    /* ── 🔙 APARICIÓN AL VOLVER AL HUB, según el mundo del que vienes ──
+       Cada mundo vuelve aquí con location.href, así que el navegador nos
+       dice de qué página venimos (document.referrer). También vale
+       ?desde=japanese-period (nombre del repo) por si se quiere forzar.
+       Medido sobre el plano de backrooms_vr.glb (escala 1.25).
+       rotY: 0 = mirando a -Z, 180 = a +Z. */
+    var spawnRegreso = {
+      'unknown-road':    { x: -40.7, z: 9.8,  rotY: 0 },    // Carretera Perdida → hueco de la sala frente al portal japonés
+      'japanese-period': { x: -54.4, z: 14.5, rotY: 0 },    // japonés → sala del portal a Mundo Extraño (mirando al portal)
+      'strange-world':   { x: -79.5, z: 13.0, rotY: 180 },  // Mundo Extraño → sala junto al portal de Hora de Aventuras
+      'adventure-time':  { x: -54.2, z: 0.0,  rotY: 0 }     // Hora de Aventuras → cerca del portal de los Simpsons
+      // Simpsons y gasolinera → posición inicial de siempre
+    };
+    (function () {
+      var desde = new URLSearchParams(location.search).get('desde') || '';
+      if (!desde && document.referrer) {
+        try { desde = new URL(document.referrer).pathname.split('/')[1] || ''; } catch (e) {}
+      }
+      var p = spawnRegreso[desde.toLowerCase()];
+      if (!p) return;
+      function colocar() {
+        var rig = document.getElementById('rig');
+        rig.object3D.position.set(p.x, 0, p.z);
+        rig.object3D.rotation.set(0, THREE.MathUtils.degToRad(p.rotY), 0);
+      }
+      var escena = document.querySelector('a-scene');
+      if (escena.hasLoaded) colocar(); else escena.addEventListener('loaded', colocar);
+    })();
+
     /* ── PORTAL por raycaster central ── */
     function getPortalAtCenter() {
       var camEl = document.getElementById('camera');
