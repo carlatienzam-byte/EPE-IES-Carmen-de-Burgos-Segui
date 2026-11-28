@@ -48,6 +48,40 @@
         pos.z += (-sinA) * nx * SPEED;
       }
     });
+
+    /* ── 🎲 CAPITÁN CLARK EN UN SITIO ALEATORIO ──
+       Cada vez que se carga el hub (también al volver de un mundo) el grupo
+       de los cinco Capitán Clark aparece en uno de 9 sitios elegido al azar,
+       sin repetir el de la visita anterior (se recuerda en sessionStorage).
+       Sitios calculados sobre backrooms_vr.glb (escala 1.25): pasillo libre
+       de al menos 7 m con 0,9 m a cada lado, alcanzable a pie, a más de 5 m
+       de los portales de ESTA versión y a más de 4 m de los puntos de
+       aparición. rotY gira el grupo (0 = la fila cae hacia -Z). */
+    var sitiosCapitan = [
+      { x: -23.846, z: 18.235, rotY: 0 },    // sitio original
+      { x: -7.0,  z: 5.7,  rotY: 90 },       // pasillo de la salida
+      { x: -37.0, z: 2.7,  rotY: 180 },
+      { x: -45.0, z: 9.2,  rotY: 0 },
+      { x: -30.0, z: -2.8, rotY: 180 },
+      { x: -57.0, z: 16.7, rotY: 90 },
+      { x: -65.0, z: 6.7,  rotY: 180 },
+      { x: -73.0, z: 13.2, rotY: 0 },
+      { x: -85.0, z: -3.8, rotY: 180 }
+    ];
+    AFRAME.registerComponent('capitan-aleatorio', {
+      init: function () {
+        var ultimo = -1;
+        try { ultimo = parseInt(sessionStorage.getItem('capitanSitio'), 10); } catch (e) {}
+        var i;
+        do { i = Math.floor(Math.random() * sitiosCapitan.length); }
+        while (sitiosCapitan.length > 1 && i === ultimo);
+        try { sessionStorage.setItem('capitanSitio', String(i)); } catch (e) {}
+        var s = sitiosCapitan[i];
+        this.el.object3D.position.set(s.x, 0, s.z);
+        this.el.object3D.rotation.set(0, THREE.MathUtils.degToRad(s.rotY), 0);
+        console.log('[capitan-aleatorio] sitio', i, s);
+      }
+    });
   </script>
 
   <style>
@@ -135,11 +169,15 @@
 
     <a-gltf-model src="backrooms_vr.glb" scale="1.25 1.25 1.25" position="0 0 0"></a-gltf-model>
     
-  <a-gltf-model id="cap1" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 1.31352 18.23469" rotation="0 90 0"></a-gltf-model>
- <a-gltf-model id="cap2" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 1.2204 16.72182" rotation="0 90 -20"></a-gltf-model>
- <a-gltf-model id="cap3" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 0.93728 14.99164" rotation="0 90 -40"></a-gltf-model>
- <a-gltf-model id="cap4" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 0.54345 13.63034" rotation="0 90 -50"></a-gltf-model>
- <a-gltf-model id="cap5" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 0.22743 11.68413" rotation="0 90 -60"></a-gltf-model>
+    <!-- 🎲 CAPITÁN CLARK: el grupo entero aparece en un sitio aleatorio del
+         hub (componente capitan-aleatorio). Posiciones relativas al grupo. -->
+    <a-entity id="grupoCapitan" capitan-aleatorio>
+      <a-gltf-model id="cap1" src="captain_clark.glb" scale="3 3 3" position="0 1.31352 0" rotation="0 90 0"></a-gltf-model>
+      <a-gltf-model id="cap2" src="captain_clark.glb" scale="3 3 3" position="0 1.2204 -1.51287" rotation="0 90 -20"></a-gltf-model>
+      <a-gltf-model id="cap3" src="captain_clark.glb" scale="3 3 3" position="0 0.93728 -3.24305" rotation="0 90 -40"></a-gltf-model>
+      <a-gltf-model id="cap4" src="captain_clark.glb" scale="3 3 3" position="0 0.54345 -4.60435" rotation="0 90 -50"></a-gltf-model>
+      <a-gltf-model id="cap5" src="captain_clark.glb" scale="3 3 3" position="0 0.22743 -6.55056" rotation="0 90 -60"></a-gltf-model>
+    </a-entity>
 
     <a-plane material="color: #ba9652" rotation="-90 0 0"
              geometry="height: 1000; width: 1000" position="0 -4.344 0"></a-plane>
