@@ -1,6 +1,7 @@
 <!Doctype html>
 <html>
 <head>
+  <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
   <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
   <!-- Cámara y joystick con varios dedos a la vez -->
@@ -9,6 +10,11 @@
   <script src="three-mesh-bvh.min.js"></script>
   <script src="colisiones.js"></script>
   <script src="https://unpkg.com/aframe-event-set-component@5.x.x/dist/aframe-event-set-component.min.js"></script>
+  <!-- 👻 Capitán Clark perseguidor y 🔫 pistola de flores (los mismos de las versiones RM y VR) -->
+  <script src="js/movil-compat.js?v=1"></script>
+  <script src="js/navgrid.js?v=1"></script>
+  <script src="js/capitan.js?v=1"></script>
+  <script src="js/entrada.js?v=1"></script>
 
   <!-- ══ COMPONENTES A-FRAME — DEBEN IR ANTES DE <a-scene> ══ -->
   <script>
@@ -49,39 +55,16 @@
       }
     });
 
-    /* ── 🎲 CAPITÁN CLARK EN UN SITIO ALEATORIO ──
-       Cada vez que se carga el hub (también al volver de un mundo) el grupo
-       de los cinco Capitán Clark aparece en uno de 9 sitios elegido al azar,
-       sin repetir el de la visita anterior (se recuerda en sessionStorage).
-       Sitios calculados sobre backrooms_vr.glb (escala 1.25): pasillo libre
-       de al menos 7 m con 0,9 m a cada lado, alcanzable a pie, a más de 5 m
-       de los portales de ESTA versión y a más de 4 m de los puntos de
-       aparición. rotY gira el grupo (0 = la fila cae hacia -Z). */
+    /* ── 👻 SITIOS DONDE PUEDE APARECER EL CAPITÁN CLARK ──
+       Ahora solo hay un Capitán Clark, que te persigue (js/capitan.js).
+       Aparece en uno de estos sitios (o en otro punto andable al azar),
+       siempre lejos de ti y fuera de tu vista. Medidos sobre
+       backrooms_vr.glb (escala 1.25). */
     var sitiosCapitan = [
-      { x: -23.846, z: 18.235, rotY: 0 },    // sitio original
-      { x: -7.0,  z: 5.7,  rotY: 90 },       // pasillo de la salida
-      { x: -37.0, z: 2.7,  rotY: 180 },
-      { x: -45.0, z: 9.2,  rotY: 0 },
-      { x: -30.0, z: -2.8, rotY: 180 },
-      { x: -57.0, z: 16.7, rotY: 90 },
-      { x: -65.0, z: 6.7,  rotY: 180 },
-      { x: -73.0, z: 13.2, rotY: 0 },
-      { x: -85.0, z: -3.8, rotY: 180 }
+      { x: -23.846, z: 18.235 }, { x: -7.0, z: 5.7 }, { x: -37.0, z: 2.7 },
+      { x: -45.0, z: 9.2 }, { x: -30.0, z: -2.8 }, { x: -57.0, z: 16.7 },
+      { x: -65.0, z: 6.7 }, { x: -73.0, z: 13.2 }, { x: -85.0, z: -3.8 }
     ];
-    AFRAME.registerComponent('capitan-aleatorio', {
-      init: function () {
-        var ultimo = -1;
-        try { ultimo = parseInt(sessionStorage.getItem('capitanSitio'), 10); } catch (e) {}
-        var i;
-        do { i = Math.floor(Math.random() * sitiosCapitan.length); }
-        while (sitiosCapitan.length > 1 && i === ultimo);
-        try { sessionStorage.setItem('capitanSitio', String(i)); } catch (e) {}
-        var s = sitiosCapitan[i];
-        this.el.object3D.position.set(s.x, 0, s.z);
-        this.el.object3D.rotation.set(0, THREE.MathUtils.degToRad(s.rotY), 0);
-        console.log('[capitan-aleatorio] sitio', i, s);
-      }
-    });
   </script>
 
   <style>
@@ -135,6 +118,44 @@
       pointer-events: none; white-space: nowrap;
     }
     #toast.show { opacity: 1; }
+
+    /* 🔫 Botón DISPARAR (solo aparece con la pistola en la mano) */
+    #btn-disparar {
+      position: fixed; bottom: 116px; right: 20px;
+      width: 76px; height: 76px; border-radius: 50%;
+      background: rgba(255,92,168,0.3);
+      border: 2px solid rgba(255,92,168,0.95);
+      color: #fff; font-family: sans-serif; font-size: 11px; font-weight: bold;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; line-height: 1.2;
+      z-index: 9999; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    }
+    #btn-disparar span { font-size: 24px; }
+    #btn-disparar.fuego, #btn-disparar:active { background: rgba(255,92,168,0.7); }
+
+    /* ⚙ Botón de ajustes */
+    #btn-ajustes {
+      position: fixed; top: 14px; right: 14px; width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.5); color: #fff;
+      font-size: 20px; display: flex; align-items: center; justify-content: center;
+      z-index: 9999; touch-action: manipulation; user-select: none; cursor: pointer;
+    }
+
+    /* 🎬 Pantalla de inicio */
+    #start-overlay {
+      position: fixed; inset: 0; z-index: 10000; background: #000;
+      display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+      gap: 18px; padding: 24px 16px; overflow-y: auto;
+      font-family: sans-serif; color: #fff;
+    }
+    #start-overlay h1 { font-size: 1.7rem; letter-spacing: 0.18em; text-transform: uppercase; font-weight: normal; color: #f0e68c; }
+    #start-overlay .ayuda { font-size: 0.85rem; opacity: 0.6; text-align: center; max-width: 440px; line-height: 1.5; }
+    #start-btn {
+      padding: 14px 44px; font-size: 1.1rem; letter-spacing: 0.1em;
+      background: transparent; border: 2px solid #f0e68c; color: #f0e68c;
+      border-radius: 6px; cursor: pointer;
+    }
+    #start-btn:active { background: #f0e68c; color: #000; }
   </style>
 </head>
 <body>
@@ -148,6 +169,21 @@
 
   <!-- BOTÓN PORTAL -->
   <div id="btn-portal">ENTRAR<br>PORTAL</div>
+
+  <!-- 🔫 BOTÓN DISPARAR -->
+  <div id="btn-disparar"><span>🔫</span>DISPARAR</div>
+
+  <!-- ⚙ AJUSTES (vuelve a abrir la pantalla de inicio) -->
+  <div id="btn-ajustes" title="Ajustes">⚙</div>
+
+  <!-- 🎬 PANTALLA DE INICIO: ajustes del Capitán Clark y del micrófono.
+       js/entrada.js añade los interruptores y los créditos. -->
+  <div id="start-overlay">
+    <h1>Backrooms</h1>
+    <div class="ayuda">Joystick para andar · arrastra para mirar · ENTRAR PORTAL apuntando a un portal.<br>
+      Busca la 🔫 pistola: al salir de la sala de inicio, a la izquierda. Pasa por encima para cogerla.</div>
+    <button id="start-btn">▶ ENTRAR</button>
+  </div>
 
   <!-- CROSSHAIR -->
   <div id="crosshair">
@@ -165,18 +201,15 @@
   <div id="toast"></div>
 
   <!-- ══════════ ESCENA A-FRAME ══════════ -->
-  <a-scene vr-mode-ui="enabled: true">
+  <a-scene vr-mode-ui="enabled: true" gltf-model="dracoDecoderPath: https://www.gstatic.com/draco/versioned/decoders/1.5.7/">
 
     <a-gltf-model src="backrooms_vr.glb" scale="1.25 1.25 1.25" position="0 0 0"></a-gltf-model>
     
-    <!-- 🎲 CAPITÁN CLARK: el grupo entero aparece en un sitio aleatorio del
-         hub (componente capitan-aleatorio). Posiciones relativas al grupo. -->
-    <a-entity id="grupoCapitan" capitan-aleatorio>
-      <a-gltf-model id="cap1" src="captain_clark.glb" scale="3 3 3" position="0 1.31352 0" rotation="0 90 0"></a-gltf-model>
-      <a-gltf-model id="cap2" src="captain_clark.glb" scale="3 3 3" position="0 1.2204 -1.51287" rotation="0 90 -20"></a-gltf-model>
-      <a-gltf-model id="cap3" src="captain_clark.glb" scale="3 3 3" position="0 0.93728 -3.24305" rotation="0 90 -40"></a-gltf-model>
-      <a-gltf-model id="cap4" src="captain_clark.glb" scale="3 3 3" position="0 0.54345 -4.60435" rotation="0 90 -50"></a-gltf-model>
-      <a-gltf-model id="cap5" src="captain_clark.glb" scale="3 3 3" position="0 0.22743 -6.55056" rotation="0 90 -60"></a-gltf-model>
+    <!-- 👻 CAPITÁN CLARK PERSEGUIDOR y 🔫 PISTOLA DE FLORES (js/capitan.js).
+         Van dentro de #world_1 (el hub), como en las versiones RM y VR. -->
+    <a-entity id="world_1">
+      <a-entity id="capitan" capitan-perseguidor></a-entity>
+      <a-entity id="pistola" pistola-flores></a-entity>
     </a-entity>
 
     <a-plane material="color: #ba9652" rotation="-90 0 0"
@@ -276,7 +309,7 @@
       - mobile-movement en el rig, registrado ANTES del <a-scene>
     -->
     <a-entity id="rig" colision-malla position="0 0 0" mobile-movement>
-      <a-camera id="camera"
+      <a-camera id="camara"
                 position="0 1.6 0"
                 camera="userHeight: 0"
                 look-controls="touchEnabled: true; magicWindowTrackingEnabled: false; pointerLockEnabled: true; reverseTouchDrag: true"
@@ -362,7 +395,7 @@
 
     /* ── PORTAL por raycaster central ── */
     function getPortalAtCenter() {
-      var camEl = document.getElementById('camera');
+      var camEl = document.getElementById('camara');
       if (!camEl) return null;
       var cam = camEl.getObject3D('camera');
       if (!cam) return null;
@@ -423,6 +456,37 @@
 
     document.addEventListener('touchstart', unlockAudio, { once: true, passive: true });
     document.addEventListener('click',      unlockAudio, { once: true });
+
+    /* ── 🎬 PANTALLA DE INICIO ──
+       Sale la primera vez que entras al hub en esta sesión. Al volver de un
+       mundo ya no sale (se usa lo que elegiste); el botón ⚙ la vuelve a abrir.
+       El permiso del micrófono se pide al pulsar ENTRAR (js/entrada.js). */
+    (function () {
+      var ov = document.getElementById('start-overlay');
+      var btn = document.getElementById('start-btn');
+      var visto = false;
+      try { visto = sessionStorage.getItem('hubAjustesVistos') === '1'; } catch (e) {}
+      if (new URLSearchParams(location.search).get('ajustes') === '1') visto = false;
+      if (visto) {
+        ov.style.display = 'none';
+        // sin pantalla: el micrófono se activa con el primer toque
+        var mic = function () {
+          var A = window.AJUSTES || {};
+          if (A.clark && A.oido && window.OIDO) OIDO.iniciar();
+        };
+        document.addEventListener('touchstart', mic, { once: true, passive: true });
+        document.addEventListener('click', mic, { once: true });
+      }
+      btn.addEventListener('click', function () {
+        ov.style.display = 'none';
+        try { sessionStorage.setItem('hubAjustesVistos', '1'); } catch (e) {}
+        unlockAudio();
+        if (window.OIDO && OIDO.ctx && OIDO.ctx.state === 'suspended') OIDO.ctx.resume();
+      });
+      document.getElementById('btn-ajustes').addEventListener('click', function (e) {
+        e.stopPropagation(); ov.style.display = 'flex';
+      });
+    })();
 
     /* ── CLICK EN PORTALES: BLOQUEADO A PROPÓSITO ──
        Solo se puede entrar a un portal pulsando el botón "ENTRAR PORTAL".
