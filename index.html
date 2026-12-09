@@ -310,7 +310,8 @@
       - position="0 1.6 0" en la propia cámara fija la altura manualmente
       - mobile-movement en el rig, registrado ANTES del <a-scene>
     -->
-    <a-entity id="rig" colision-malla position="0 0 0" mobile-movement>
+    <!-- aparición inicial: dentro de la salita, mirando a su puerta (+Z) -->
+    <a-entity id="rig" colision-malla position="-0.2 0 0" rotation="0 180 0" mobile-movement>
       <a-camera id="camara"
                 position="0 1.6 0"
                 camera="userHeight: 0"
